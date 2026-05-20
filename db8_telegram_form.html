@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DB8 Cargo · CDL Driver Intake</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0e14;
+    --bg-2:#121822;
+    --bg-3:#1a2230;
+    --bg-4:#222c3d;
+    --border:#2a3548;
+    --border-strong:#3a4860;
+    --text:#e6ebf4;
+    --text-dim:#8b97ae;
+    --text-dimmer:#5a6478;
+    --hot:#ff4d29;
+    --hot-glow:rgba(255,77,41,.25);
+    --warm:#ffb524;
+    --warm-glow:rgba(255,181,36,.2);
+    --cool:#4a9eff;
+    --cool-glow:rgba(74,158,255,.2);
+    --cold:#5a6478;
+    --success:#00d27a;
+    --danger:#ff3b5c;
+    --font-display:'Anton',sans-serif;
+    --font-body:'IBM Plex Sans',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:14px;line-height:1.5}
+  body{
+    background-image:
+      radial-gradient(circle at 15% 0%,rgba(74,158,255,.05) 0%,transparent 40%),
+      radial-gradient(circle at 85% 100%,rgba(255,77,41,.04) 0%,transparent 40%);
+    min-height:100vh;
+    padding-bottom:120px;
+  }
+
+  /* ===== HEADER ===== */
+  .topbar{
+    position:sticky;top:0;z-index:50;
+    background:rgba(10,14,20,.85);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--border);
+  }
+  .topbar-inner{
+    max-width:1400px;margin:0 auto;
+    padding:16px 32px;
+    display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:32px;
+  }
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand-mark{
+    width:42px;height:42px;
+    background:linear-gradient(135deg,var(--hot) 0%,#ff7849 100%);
+    display:grid;place-items:center;
+    font-family:var(--font-display);font-size:22px;color:#fff;
+    clip-path:polygon(15% 0,100% 0,85% 100%,0 100%);
+    letter-spacing:.05em;
+  }
+  .brand-text{display:flex;flex-direction:column;line-height:1.1}
+  .brand-name{font-family:var(--font-display);font-size:22px;letter-spacing:.08em;color:var(--text)}
+  .brand-sub{font-family:var(--font-mono);font-size:10px;color:var(--text-dim);letter-spacing:.2em;text-transform:uppercase}
+
+  .meta-row{display:flex;gap:24px;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:11px}
+  .meta-cell{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .meta-label{color:var(--text-dimmer);text-transform:uppercase;letter-spacing:.15em;font-size:9px}
+  .meta-value{color:var(--text);font-weight:700}
+
+  .lang-toggle{
+    display:flex;background:var(--bg-3);border:1px solid var(--border);
+    padding:3px;border-radius:0;
+  }
+  .lang-toggle button{
+    background:none;border:none;color:var(--text-dim);
+    font-family:var(--font-mono);font-weight:700;font-size:11px;letter-spacing:.15em;
+    padding:6px 12px;cursor:pointer;transition:all .15s;
+  }
+  .lang-toggle button.active{background:var(--cool);color:#fff}
+
+  /* ===== SCORE PANEL (sticky) ===== */
+  .score-panel{
+    position:sticky;top:0;z-index:40;
+    background:var(--bg-2);border-bottom:1px solid var(--border);
+    margin-top:-1px;
+  }
+  .score-inner{
+    max-width:1400px;margin:0 auto;
+    padding:18px 32px;
+    display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:32px;
+  }
+  .badge{
+    display:flex;align-items:center;gap:14px;
+    padding:12px 24px;
+    background:var(--bg-3);
+    border:2px solid var(--border-strong);
+    position:relative;overflow:hidden;
+    min-width:280px;
+  }
+  .badge::before{
+    content:'';position:absolute;left:0;top:0;bottom:0;width:4px;
+    background:var(--cold);transition:background .3s;
+  }
+  .badge.hot{border-color:var(--hot);box-shadow:0 0 24px var(--hot-glow)}
+  .badge.hot::before{background:var(--hot)}
+  .badge.warm{border-color:var(--warm);box-shadow:0 0 20px var(--warm-glow)}
+  .badge.warm::before{background:var(--warm)}
+  .badge.cold{border-color:var(--cold)}
+  .badge-num{font-family:var(--font-display);font-size:56px;line-height:1;letter-spacing:-.02em}
+  .badge.hot .badge-num{color:var(--hot)}
+  .badge.warm .badge-num{color:var(--warm)}
+  .badge.cold .badge-num{color:var(--cold)}
+  .badge-info{display:flex;flex-direction:column;gap:2px}
+  .badge-status{font-family:var(--font-display);font-size:28px;letter-spacing:.1em;line-height:1}
+  .badge.hot .badge-status{color:var(--hot)}
+  .badge.warm .badge-status{color:var(--warm)}
+  .badge.cold .badge-status{color:var(--cold)}
+  .badge-label{font-family:var(--font-mono);font-size:10px;color:var(--text-dim);letter-spacing:.2em;text-transform:uppercase}
+
+  .progress-track{
+    height:8px;background:var(--bg-3);position:relative;
+    border:1px solid var(--border);
+  }
+  .progress-fill{
+    height:100%;width:0%;
+    background:linear-gradient(90deg,var(--cold) 0%,var(--warm) 50%,var(--hot) 100%);
+    transition:width .4s cubic-bezier(.4,0,.2,1);
+  }
+  .progress-marks{
+    display:flex;justify-content:space-between;margin-top:6px;
+    font-family:var(--font-mono);font-size:9px;color:var(--text-dimmer);letter-spacing:.1em;
+  }
+  .progress-marks span.mark-warm{color:var(--warm)}
+  .progress-marks span.mark-hot{color:var(--hot)}
+
+  .score-actions{display:flex;gap:8px}
+  .btn{
+    background:var(--bg-3);border:1px solid var(--border-strong);
+    color:var(--text);font-family:var(--font-mono);font-weight:700;
+    font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+    padding:10px 16px;cursor:pointer;transition:all .15s;
+    display:inline-flex;align-items:center;gap:8px;
+  }
+  .btn:hover{background:var(--bg-4);border-color:var(--cool)}
+  .btn.primary{background:var(--cool);border-color:var(--cool);color:#fff}
+  .btn.primary:hover{background:#3a8eef}
+  .btn.danger{color:var(--danger);border-color:rgba(255,59,92,.3)}
+  .btn.danger:hover{background:rgba(255,59,92,.1);border-color:var(--danger)}
+
+  /* ===== LAYOUT ===== */
+  .layout{max-width:1400px;margin:0 auto;padding:32px;display:grid;grid-template-columns:240px 1fr;gap:32px}
+  
+  /* ===== SIDEBAR NAV ===== */
+  .sidenav{position:sticky;top:200px;height:fit-content;align-self:start}
+  .sidenav-title{
+    font-family:var(--font-mono);font-size:10px;color:var(--text-dimmer);
+    letter-spacing:.2em;text-transform:uppercase;margin-bottom:12px;padding-left:14px;
+  }
+  .sidenav a{
+    display:flex;align-items:center;gap:12px;
+    padding:10px 14px;color:var(--text-dim);text-decoration:none;
+    font-size:13px;font-weight:500;
+    border-left:2px solid transparent;
+    transition:all .15s;
+  }
+  .sidenav a:hover{color:var(--text);background:var(--bg-2)}
+  .sidenav a.active{color:var(--cool);border-left-color:var(--cool);background:var(--bg-2)}
+  .sidenav-num{
+    font-family:var(--font-mono);font-size:10px;
+    color:var(--text-dimmer);
+  }
+
+  /* ===== SECTIONS ===== */
+  .section{
+    background:var(--bg-2);
+    border:1px solid var(--border);
+    margin-bottom:24px;
+    position:relative;
+  }
+  .section-header{
+    padding:20px 28px;
+    border-bottom:1px solid var(--border);
+    display:flex;align-items:center;gap:16px;
+    background:linear-gradient(180deg,rgba(255,255,255,.02) 0%,transparent 100%);
+  }
+  .section-num{
+    font-family:var(--font-display);font-size:36px;color:var(--text-dimmer);
+    line-height:1;letter-spacing:-.02em;
+  }
+  .section-title{
+    font-family:var(--font-display);font-size:24px;letter-spacing:.05em;
+    line-height:1;
+  }
+  .section-sub{
+    font-family:var(--font-mono);font-size:11px;color:var(--text-dim);
+    letter-spacing:.1em;text-transform:uppercase;margin-top:4px;
+  }
+  .section-body{padding:28px}
+  
+  .section.knockout .section-header{
+    background:linear-gradient(180deg,rgba(255,77,41,.08) 0%,transparent 100%);
+    border-bottom-color:rgba(255,77,41,.2);
+  }
+  .section.knockout .section-num{color:var(--hot)}
+
+  /* ===== GRID & FIELDS ===== */
+  .grid{display:grid;gap:18px}
+  .grid-2{grid-template-columns:repeat(2,1fr)}
+  .grid-3{grid-template-columns:repeat(3,1fr)}
+  .grid-4{grid-template-columns:repeat(4,1fr)}
+  .grid-6{grid-template-columns:repeat(6,1fr)}
+  .span-2{grid-column:span 2}
+  .span-3{grid-column:span 3}
+  .span-4{grid-column:span 4}
+  .span-full{grid-column:1/-1}
+
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field-label{
+    font-family:var(--font-mono);font-size:10px;
+    color:var(--text-dim);letter-spacing:.15em;text-transform:uppercase;
+    display:flex;align-items:center;gap:6px;
+  }
+  .field-label.required::after{
+    content:'*';color:var(--hot);font-weight:700;
+  }
+  .field-hint{
+    font-family:var(--font-mono);font-size:9px;color:var(--text-dimmer);
+    margin-top:2px;letter-spacing:.05em;
+  }
+
+  input[type=text],input[type=tel],input[type=email],input[type=date],input[type=number],
+  select,textarea{
+    background:var(--bg-3);
+    border:1px solid var(--border);
+    color:var(--text);
+    padding:11px 14px;
+    font-family:var(--font-body);
+    font-size:14px;
+    font-weight:500;
+    transition:all .15s;
+    width:100%;
+  }
+  input:focus,select:focus,textarea:focus{
+    outline:none;border-color:var(--cool);
+    box-shadow:0 0 0 3px var(--cool-glow);
+    background:var(--bg-4);
+  }
+  input::placeholder{color:var(--text-dimmer)}
+  select{
+    appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path fill='%238b97ae' d='M6 9L1 4h10z'/></svg>");
+    background-repeat:no-repeat;background-position:right 14px center;
+    padding-right:36px;
+  }
+  textarea{min-height:80px;resize:vertical;font-family:var(--font-body)}
+
+  /* ===== RADIO / TOGGLES ===== */
+  .radio-group{
+    display:flex;gap:0;
+    border:1px solid var(--border);
+    background:var(--bg-3);
+  }
+  .radio-group label{
+    flex:1;padding:11px 14px;
+    font-family:var(--font-mono);font-size:11px;font-weight:700;
+    color:var(--text-dim);letter-spacing:.1em;text-transform:uppercase;
+    text-align:center;cursor:pointer;
+    border-right:1px solid var(--border);transition:all .15s;
+  }
+  .radio-group label:last-child{border-right:none}
+  .radio-group input{display:none}
+  .radio-group label:hover{color:var(--text);background:var(--bg-4)}
+  .radio-group input:checked+span{color:var(--cool)}
+  .radio-group label:has(input:checked){
+    background:var(--cool);color:#fff;
+  }
+  .radio-group.yn label:has(input:checked[value=yes]){background:var(--danger);color:#fff}
+  .radio-group.yn label:has(input:checked[value=no]){background:var(--success);color:#0a0e14}
+  .radio-group.yn-flip label:has(input:checked[value=yes]){background:var(--success);color:#0a0e14}
+  .radio-group.yn-flip label:has(input:checked[value=no]){background:var(--danger);color:#fff}
+
+  /* ===== CHECKBOX GRID (endorsements, trailers) ===== */
+  .check-grid{
+    display:grid;gap:8px;
+  }
+  .check-grid.cols-3{grid-template-columns:repeat(3,1fr)}
+  .check-grid.cols-4{grid-template-columns:repeat(4,1fr)}
+  .check-grid.cols-6{grid-template-columns:repeat(6,1fr)}
+
+  .check-card{
+    position:relative;
+    background:var(--bg-3);
+    border:1px solid var(--border);
+    padding:14px;
+    cursor:pointer;
+    transition:all .15s;
+    display:flex;flex-direction:column;gap:4px;
+  }
+  .check-card:hover{border-color:var(--border-strong);background:var(--bg-4)}
+  .check-card input{position:absolute;opacity:0;pointer-events:none}
+  .check-card-code{
+    font-family:var(--font-display);font-size:20px;letter-spacing:.05em;
+    color:var(--text-dim);line-height:1;
+  }
+  .check-card-name{
+    font-family:var(--font-mono);font-size:10px;
+    color:var(--text-dimmer);letter-spacing:.1em;text-transform:uppercase;
+  }
+  .check-card:has(input:checked){
+    border-color:var(--cool);
+    background:linear-gradient(135deg,rgba(74,158,255,.15) 0%,var(--bg-3) 100%);
+  }
+  .check-card:has(input:checked) .check-card-code{color:var(--cool)}
+  .check-card:has(input:checked)::after{
+    content:'✓';position:absolute;top:8px;right:10px;
+    color:var(--cool);font-weight:700;font-size:14px;
+  }
+
+  /* trailer experience matrix */
+  .trailer-row{
+    display:grid;grid-template-columns:1fr 100px 200px;gap:12px;align-items:center;
+    padding:10px 14px;background:var(--bg-3);border:1px solid var(--border);
+    margin-bottom:6px;
+  }
+  .trailer-row:hover{background:var(--bg-4)}
+  .trailer-name{
+    font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:.1em;
+    color:var(--text);text-transform:uppercase;
+  }
+  .trailer-row select{padding:6px 10px;font-size:12px}
+
+  /* ===== PRIORITY SLIDERS ===== */
+  .priority-row{
+    display:grid;grid-template-columns:140px 1fr 40px;
+    align-items:center;gap:16px;padding:8px 0;
+  }
+  .priority-label{
+    font-family:var(--font-mono);font-size:11px;font-weight:700;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--text);
+  }
+  .priority-slider{
+    -webkit-appearance:none;appearance:none;width:100%;height:6px;
+    background:var(--bg-3);border:1px solid var(--border);
+    outline:none;
+  }
+  .priority-slider::-webkit-slider-thumb{
+    -webkit-appearance:none;width:24px;height:24px;
+    background:var(--cool);cursor:pointer;
+    border:2px solid var(--bg-2);
+  }
+  .priority-slider::-moz-range-thumb{
+    width:24px;height:24px;background:var(--cool);cursor:pointer;
+    border:2px solid var(--bg-2);
+  }
+  .priority-val{
+    font-family:var(--font-display);font-size:24px;color:var(--cool);
+    text-align:right;line-height:1;
+  }
+
+  /* ===== SCORE BREAKDOWN ===== */
+  .breakdown{
+    background:var(--bg-3);border:1px solid var(--border);
+    padding:20px;margin-top:16px;
+  }
+  .breakdown-title{
+    font-family:var(--font-mono);font-size:11px;color:var(--text-dim);
+    letter-spacing:.2em;text-transform:uppercase;margin-bottom:12px;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .breakdown-list{display:flex;flex-direction:column;gap:6px}
+  .breakdown-item{
+    display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;
+    font-family:var(--font-mono);font-size:12px;
+    padding:6px 0;border-bottom:1px dashed var(--border);
+  }
+  .breakdown-item:last-child{border-bottom:none}
+  .breakdown-icon{font-weight:700;width:16px;text-align:center}
+  .breakdown-item.positive .breakdown-icon{color:var(--success)}
+  .breakdown-item.negative .breakdown-icon{color:var(--hot)}
+  .breakdown-item.neutral .breakdown-icon{color:var(--text-dim)}
+  .breakdown-text{color:var(--text);font-size:12px}
+  .breakdown-pts{font-weight:700;font-size:12px}
+  .breakdown-item.positive .breakdown-pts{color:var(--success)}
+  .breakdown-item.negative .breakdown-pts{color:var(--hot)}
+  .breakdown-empty{
+    color:var(--text-dimmer);font-style:italic;font-size:12px;
+    text-align:center;padding:12px;
+  }
+
+  /* ===== CONSENTS ===== */
+  .consent-row{
+    display:flex;align-items:center;gap:12px;
+    padding:10px 14px;background:var(--bg-3);border:1px solid var(--border);
+    margin-bottom:6px;cursor:pointer;
+  }
+  .consent-row:hover{background:var(--bg-4)}
+  .consent-row input{accent-color:var(--cool);width:18px;height:18px}
+  .consent-row label{font-size:13px;cursor:pointer;flex:1}
+  .consent-row .consent-code{
+    font-family:var(--font-mono);font-weight:700;color:var(--cool);
+    font-size:11px;letter-spacing:.1em;
+  }
+
+  /* ===== RED FLAG / WARNING ===== */
+  .alert{
+    background:rgba(255,77,41,.08);
+    border-left:3px solid var(--hot);
+    padding:12px 16px;margin-top:12px;
+    font-size:12px;color:var(--text);
+    display:none;
+  }
+  .alert.show{display:flex;align-items:center;gap:10px}
+  .alert-icon{font-size:18px}
+
+  /* ===== FLOATING ACTION BAR ===== */
+  .actionbar{
+    position:fixed;bottom:0;left:0;right:0;
+    background:var(--bg-2);border-top:1px solid var(--border);
+    padding:14px 32px;z-index:30;
+    display:flex;justify-content:space-between;align-items:center;
+    backdrop-filter:blur(14px);
+    background:rgba(18,24,34,.95);
+  }
+  .actionbar-info{
+    font-family:var(--font-mono);font-size:11px;color:var(--text-dim);
+    letter-spacing:.1em;
+  }
+  .actionbar-info strong{color:var(--text)}
+  .actionbar-actions{display:flex;gap:10px}
+
+  /* ===== TOAST ===== */
+  .toast{
+    position:fixed;top:24px;right:24px;
+    background:var(--bg-2);border:1px solid var(--success);
+    padding:14px 20px;color:var(--text);
+    font-family:var(--font-mono);font-size:12px;letter-spacing:.05em;
+    transform:translateX(400px);transition:transform .3s;
+    z-index:100;
+  }
+  .toast.show{transform:translateX(0)}
+  .toast.error{border-color:var(--danger)}
+
+  /* ===== RESPONSIVE ===== */
+  @media(max-width:1100px){
+    .layout{grid-template-columns:1fr;padding:20px}
+    .sidenav{display:none}
+    .grid-3,.grid-4{grid-template-columns:repeat(2,1fr)}
+    .grid-6{grid-template-columns:repeat(3,1fr)}
+    .score-inner{grid-template-columns:1fr;gap:16px}
+    .topbar-inner{grid-template-columns:1fr;gap:16px;text-align:center}
+    .meta-row{flex-wrap:wrap;justify-content:center}
+  }
+  @media(max-width:640px){
+    .grid-2,.grid-3,.grid-4,.grid-6{grid-template-columns:1fr}
+    .topbar-inner{padding:16px}
+    .layout{padding:16px}
+    .section-body{padding:18px}
+    .check-grid.cols-3,.check-grid.cols-4,.check-grid.cols-6{grid-template-columns:repeat(2,1fr)}
+    .trailer-row{grid-template-columns:1fr;gap:8px}
+    .priority-row{grid-template-columns:1fr 1fr 40px}
+    .actionbar{padding:12px 16px;flex-direction:column;gap:10px}
+  }
+
+  /* ===== PRINT ===== */
+  @media print{
+    body{background:#fff;color:#000}
+    .topbar,.sidenav,.actionbar,.score-actions{display:none}
+    .section{break-inside:avoid;border:1px solid #ccc;background:#fff}
+    *{color:#000 !important}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ TOP BAR ============ -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">DB8</div>
+      <div class="brand-text">
+        <div class="brand-name" data-i18n="brand_name">CARGO RECRUITING</div>
+        <div class="brand-sub" data-i18n="brand_sub">CDL DRIVER INTAKE · v2.0</div>
+      </div>
+    </div>
+    <div class="meta-row">
+      <div class="meta-cell"><span class="meta-label" data-i18n="m_app_id">APP ID</span><span class="meta-value" id="appId">—</span></div>
+      <div class="meta-cell"><span class="meta-label" data-i18n="m_date">DATE</span><span class="meta-value" id="todayDate">—</span></div>
+      <div class="meta-cell"><span class="meta-label" data-i18n="m_status">STATUS</span>
+        <select id="status" style="background:transparent;border:1px solid var(--border);color:var(--text);font-family:var(--font-mono);font-size:11px;padding:2px 8px;font-weight:700">
+          <option value="new">NEW</option>
+          <option value="contacted">CONTACTED</option>
+          <option value="screening">SCREENING</option>
+          <option value="interview">INTERVIEW</option>
+          <option value="offer">OFFER</option>
+          <option value="hired">HIRED</option>
+          <option value="declined">DECLINED</option>
+        </select>
+      </div>
+    </div>
+    <div class="lang-toggle">
+      <button data-lang="en" class="active">EN</button>
+      <button data-lang="ua">UA</button>
+    </div>
+  </div>
+</header>
+
+<!-- ============ SCORE PANEL ============ -->
+<div class="score-panel">
+  <div class="score-inner">
+    <div class="badge cold" id="scoreBadge">
+      <div class="badge-num" id="scoreNum">50</div>
+      <div class="badge-info">
+        <div class="badge-status" id="scoreStatus">COLD</div>
+        <div class="badge-label" data-i18n="score_label">LIVE LEAD SCORE</div>
+      </div>
+    </div>
+    <div>
+      <div class="progress-track"><div class="progress-fill" id="progFill"></div></div>
+      <div class="progress-marks">
+        <span>0</span>
+        <span>30</span>
+        <span class="mark-warm">45 · WARM</span>
+        <span>60</span>
+        <span class="mark-hot">70 · HOT</span>
+        <span>100</span>
+      </div>
+    </div>
+    <div class="score-actions">
+      <button class="btn" onclick="copyAsText()" data-i18n="btn_copy">⎘ COPY TEXT</button>
+      <button class="btn" onclick="exportJSON()" data-i18n="btn_export">↓ EXPORT</button>
+      <button class="btn danger" onclick="resetForm()" data-i18n="btn_reset">⟲ RESET</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MAIN ============ -->
+<div class="layout">
+
+  <!-- SIDE NAV -->
+  <nav class="sidenav">
+    <div class="sidenav-title" data-i18n="nav_title">SECTIONS</div>
+    <a href="#s1" class="active"><span class="sidenav-num">01</span><span data-i18n="nav_s1">Quick Qualifier</span></a>
+    <a href="#s2"><span class="sidenav-num">02</span><span data-i18n="nav_s2">Personal Profile</span></a>
+    <a href="#s3"><span class="sidenav-num">03</span><span data-i18n="nav_s3">Experience</span></a>
+    <a href="#s4"><span class="sidenav-num">04</span><span data-i18n="nav_s4">Employment History</span></a>
+    <a href="#s5"><span class="sidenav-num">05</span><span data-i18n="nav_s5">Safety Profile</span></a>
+    <a href="#s6"><span class="sidenav-num">06</span><span data-i18n="nav_s6">Job Match</span></a>
+    <a href="#s7"><span class="sidenav-num">07</span><span data-i18n="nav_s7">Driver Priorities</span></a>
+    <a href="#s8"><span class="sidenav-num">08</span><span data-i18n="nav_s8">Recruiter Notes</span></a>
+  </nav>
+
+  <main>
+
+    <!-- ============ S1: QUICK QUALIFIER ============ -->
+    <section class="section knockout" id="s1">
+      <div class="section-header">
+        <div class="section-num">01</div>
+        <div>
+          <div class="section-title" data-i18n="s1_title">QUICK QUALIFIER</div>
+          <div class="section-sub" data-i18n="s1_sub">30-second knockout screen</div>
+        </div>
+      </div>
+      <div class="section-body">
+        <div class="grid grid-3">
+          <div class="field">
+            <label class="field-label required" data-i18n="f_cdl_valid">Valid CDL Class A?</label>
+            <div class="radio-group yn-flip">
+              <label><input type="radio" name="cdl_valid" value="yes" data-scoring><span data-i18n="opt_yes">YES</span></label>
+              <label><input type="radio" name="cdl_valid" value="no" data-scoring><span data-i18n="opt_no">NO</span></label>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label required" data-i18n="f_age">Age 23+?</label>
+            <div class="radio-group yn-flip">
+              <label><input type="radio" name="age_23" value="yes" data-scoring><span data-i18n="opt_yes">YES</span></label>
+              <label><input type="radio" name="age_23" value="no" data-scoring><span data-i18n="opt_no">NO</span></label>
+            </div>
+            <span class="field-hint" data-i18n="hint_age">Insurance min. age requirement</span>
+          </div>
+          <div class="field">
+            <label class="field-label required" data-i18n="f_work_auth">Work Authorization</label>
+            <select name="work_auth" data-scoring>
+              <option value="">—</option>
+              <option value="citizen" data-i18n-opt="auth_citizen">US Citizen</option>
+              <option value="green_card" data-i18n-opt="auth_green">Green Card / Permanent Resident</option>
+              <option value="ead" data-i18n-opt="auth_ead">EAD / Work Permit</option>
+              <option value="none" data-i18n-opt="auth_none">No Authorization</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label required" data-i18n="f_cdl_exp">CDL Experience</label>
+            <select name="cdl_years" data-scoring>
+              <option value="">—</option>
+              <option value="0" data-i18n-opt="exp_0">Less than 1 year</option>
+              <option value="1" data-i18n-opt="exp_1">1–2 years</option>
+              <option value="3" data-i18n-opt="exp_3">2–5 years</option>
+              <option value="5" data-i18n-opt="exp_5">5–10 years</option>
+              <option value="10" data-i18n-opt="exp_10">10+ years</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label required" data-i18n="f_availability">Availability</label>
+            <select name="availability" data-scoring>
+              <option value="">—</option>
+              <option value="immediate" data-i18n-opt="av_imm">Immediately</option>
+              <option value="2week" data-i18n-opt="av_2w">Within 2 weeks</option>
+              <option value="1month" data-i18n-opt="av_1m">Within 1 month</option>
+              <option value="later" data-i18n-opt="av_later">Later</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label required" data-i18n="f_english">English Level</label>
+            <select name="english" data-scoring>
+              <option value="">—</option>
+              <option value="fluent" data-i18n-opt="eng_fluent">Fluent</option>
+              <option value="conversational" data-i18n-opt="eng_conv">Conversational</option>
+              <option value="basic" data-i18n-opt="eng_basic">Basic</option>
+              <option value="none" data-i18n-opt="eng_none">None</option>
+            </select>
+            <span class="field-hint" data-i18n="hint_english">DOT requires English proficiency</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ S2: PERSONAL PROFILE ============ -->
+    <section class="section" id="s2">
+      <div class="section-header">
+        <div class="section-num">02</div>
+        <div>
+          <div class="section-title" data-i18n="s2_title">PERSONAL PROFILE</div>
+          <div class="section-sub" data-i18n="s2_sub">Identity · CDL · Credentials</div>
+        </div>
+      </div>
+      <div class="section-body">
+        <div class="grid grid-3">
+          <div class="field span-2"><label class="field-label required" data-i18n="f_fullname">Full Legal Name</label><input type="text" name="fullname" data-scoring placeholder="John A. Smith"></div>
+          <div class="field"><label class="field-label" data-i18n="f_dob">Date of Birth</label><input type="date" name="dob"></div>
+          <div class="field"><label class="field-label required" data-i18n="f_phone">Phone</label><input type="tel" name="phone" data-scoring placeholder="+1 (555) 123-4567"></div>
+          <div class="field"><label class="field-label" data-i18n="f_email">Email</label><input type="email" name="email" placeholder="driver@email.com"></div>
+          <div class="field"><label class="field-label" data-i18n="f_besttime">Best Time to Call</label>
+            <select name="besttime">
+              <option value="">—</option>
+              <option data-i18n-opt="bt_morning">Morning (8–11)</option>
+              <option data-i18n-opt="bt_midday">Midday (11–14)</option>
+              <option data-i18n-opt="bt_aft">Afternoon (14–17)</option>
+              <option data-i18n-opt="bt_eve">Evening (17–20)</option>
+              <option data-i18n-opt="bt_any">Anytime</option>
+            </select>
+          </div>
+          <div class="field span-2"><label class="field-label" data-i18n="f_city">City</label><input type="text" name="city" placeholder="Chicago"></div>
+          <div class="field"><label class="field-label" data-i18n="f_state">State</label><input type="text" name="state" placeholder="IL" maxlength="2" style="text-transform:uppercase"></div>
+          <div class="field"><label class="field-label" data-i18n="f_zip">ZIP</label><input type="text" name="zip" placeholder="60068" maxlength="5"></div>
+          <div class="field"><label class="field-label required" data-i18n="f_cdl_class">CDL Class</label>
+            <div class="radio-group">
+              <label><input type="radio" name="cdl_class" value="A"><span>A</span></label>
+              <label><input type="radio" name="cdl_class" value="B"><span>B</span></label>
+              <label><input type="radio" name="cdl_class" value="C"><span>C</span></label>
+            </div>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_cdl_state">CDL State</label><input type="text" name="cdl_state" maxlength="2" style="text-transform:uppercase"></div>
+          <div class="field"><label class="field-label" data-i18n="f_cdl_exp_date">CDL Expiration</label><input type="date" name="cdl_exp"></div>
+          <div class="field"><label class="field-label" data-i18n="f_med_card">Medical Card Expiration</label><input type="date" name="med_card"></div>
+          <div class="field"><label class="field-label" data-i18n="f_twic">TWIC Card</label>
+            <select name="twic" data-scoring>
+              <option value="no" data-i18n-opt="opt_no_have">No</option>
+              <option value="yes" data-i18n-opt="opt_yes_valid">Yes — Valid</option>
+              <option value="expired" data-i18n-opt="opt_yes_exp">Yes — Expired</option>
+            </select>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_passport">Passport</label>
+            <select name="passport">
+              <option value="no" data-i18n-opt="opt_no_have">No</option>
+              <option value="yes" data-i18n-opt="opt_yes_valid">Yes — Valid</option>
+              <option value="expired" data-i18n-opt="opt_yes_exp">Yes — Expired</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:24px">
+          <label class="field-label" style="margin-bottom:10px;display:block" data-i18n="f_endorsements">Endorsements (check all that apply)</label>
+          <div class="check-grid cols-6">
+            <label class="check-card"><input type="checkbox" name="end_hazmat" data-scoring><span class="check-card-code">H</span><span class="check-card-name" data-i18n="end_hazmat">HAZMAT</span></label>
+            <label class="check-card"><input type="checkbox" name="end_tanker" data-scoring><span class="check-card-code">N</span><span class="check-card-name" data-i18n="end_tanker">Tanker</span></label>
+            <label class="check-card"><input type="checkbox" name="end_doubles" data-scoring><span class="check-card-code">T</span><span class="check-card-name" data-i18n="end_doubles">Doubles/Triples</span></label>
+            <label class="check-card"><input type="checkbox" name="end_x" data-scoring><span class="check-card-code">X</span><span class="check-card-name" data-i18n="end_x">HAZMAT+Tank</span></label>
+            <label class="check-card"><input type="checkbox" name="end_passenger"><span class="check-card-code">P</span><span class="check-card-name" data-i18n="end_passenger">Passenger</span></label>
+            <label class="check-card"><input type="checkbox" name="end_school"><span class="check-card-code">S</span><span class="check-card-name" data-i18n="end_school">School Bus</span></label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ S3: EXPERIENCE ============ -->
+    <section class="section" id="s3">
+      <div class="section-header">
+        <div class="section-num">03</div>
+        <div>
+          <div class="section-title" data-i18n="s3_title">EXPERIENCE</div>
+          <div class="section-sub" data-i18n="s3_sub">Trailer types · Years per type</div>
+        </div>
+      </div>
+      <div class="section-body">
+        <div class="grid grid-4" style="margin-bottom:20px">
+          <div class="field"><label class="field-label" data-i18n="f_otr_years">OTR Years</label><input type="number" name="otr_years" min="0" max="50"></div>
+          <div class="field"><label class="field-label" data-i18n="f_trans">Transmission</label>
+            <div class="radio-group">
+              <label><input type="radio" name="trans" value="auto"><span data-i18n="trans_auto">AUTO</span></label>
+              <label><input type="radio" name="trans" value="manual"><span data-i18n="trans_man">MANUAL</span></label>
+              <label><input type="radio" name="trans" value="both"><span data-i18n="trans_both">BOTH</span></label>
+            </div>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_canada">Canada Crossing</label>
+            <div class="radio-group">
+              <label><input type="radio" name="canada" value="yes"><span data-i18n="opt_yes">YES</span></label>
+              <label><input type="radio" name="canada" value="no"><span data-i18n="opt_no">NO</span></label>
+            </div>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_mexico">Mexico Crossing</label>
+            <div class="radio-group">
+              <label><input type="radio" name="mexico" value="yes"><span data-i18n="opt_yes">YES</span></label>
+              <label><input type="radio" name="mexico" value="no"><span data-i18n="opt_no">NO</span></label>
+            </div>
+          </div>
+        </div>
+
+        <label class="field-label" style="margin-bottom:10px;display:block" data-i18n="f_trailer_matrix">Trailer Experience Matrix</label>
+        <div id="trailerMatrix"></div>
+      </div>
+    </section>
+
+    <!-- ============ S4: EMPLOYMENT HISTORY ============ -->
+    <section class="section" id="s4">
+      <div class="section-header">
+        <div class="section-num">04</div>
+        <div>
+          <div class="section-title" data-i18n="s4_title">EMPLOYMENT HISTORY</div>
+          <div class="section-sub" data-i18n="s4_sub">Last 3 employers · Gaps</div>
+        </div>
+      </div>
+      <div class="section-body">
+        <div style="margin-bottom:20px;padding:14px;background:var(--bg-3);border-left:3px solid var(--cool)">
+          <div class="field-label" style="margin-bottom:10px"><span data-i18n="cur_emp">CURRENT EMPLOYER</span></div>
+          <div class="grid grid-4">
+            <div class="field span-2"><label class="field-label" data-i18n="f_emp_name">Company</label><input type="text" name="cur_company"></div>
+            <div class="field"><label class="field-label" data-i18n="f_emp_from">From</label><input type="date" name="cur_from"></div>
+            <div class="field"><label class="field-label" data-i18n="f_emp_truck">Truck/Trailer</label><input type="text" name="cur_truck"></div>
+            <div class="field span-full"><label class="field-label" data-i18n="f_emp_reason">Reason for Leaving / Looking</label><textarea name="cur_reason" rows="2"></textarea></div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:20px;padding:14px;background:var(--bg-3);border-left:3px solid var(--text-dim)">
+          <div class="field-label" style="margin-bottom:10px"><span data-i18n="prev_emp1">PREVIOUS EMPLOYER #1</span></div>
+          <div class="grid grid-4">
+            <div class="field span-2"><label class="field-label" data-i18n="f_emp_name">Company</label><input type="text" name="p1_company"></div>
+            <div class="field"><label class="field-label" data-i18n="f_emp_from">From</label><input type="date" name="p1_from"></div>
+            <div class="field"><label class="field-label" data-i18n="f_emp_to">To</label><input type="date" name="p1_to"></div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:20px;padding:14px;background:var(--bg-3);border-left:3px solid var(--text-dim)">
+          <div class="field-label" style="margin-bottom:10px"><span data-i18n="prev_emp2">PREVIOUS EMPLOYER #2</span></div>
+          <div class="grid grid-4">
+            <div class="field span-2"><label class="field-label" data-i18n="f_emp_name">Company</label><input type="text" name="p2_company"></div>
+            <div class="field"><label class="field-label" data-i18n="f_emp_from">From</label><input type="date" name="p2_from"></div>
+            <div class="field"><label class="field-label" data-i18n="f_emp_to">To</label><input type="date" name="p2_to"></div>
+          </div>
+        </div>
+
+        <div class="field"><label class="field-label" data-i18n="f_gaps">Employment Gaps (30+ days) — explain</label><textarea name="gaps" data-scoring rows="2" data-i18n-ph="ph_gaps" placeholder="e.g., 6 months — family medical leave"></textarea></div>
+      </div>
+    </section>
+
+    <!-- ============ S5: SAFETY PROFILE ============ -->
+    <section class="section" id="s5">
+      <div class="section-header">
+        <div class="section-num">05</div>
+        <div>
+          <div class="section-title" data-i18n="s5_title">SAFETY PROFILE</div>
+          <div class="section-sub" data-i18n="s5_sub">3-year DOT-relevant history</div>
+        </div>
+      </div>
+      <div class="section-body">
+        <div class="grid grid-3">
+          <div class="field"><label class="field-label required" data-i18n="f_violations">Moving Violations (3 yrs)</label><input type="number" name="violations" min="0" data-scoring value="0"></div>
+          <div class="field"><label class="field-label required" data-i18n="f_accidents">Preventable Accidents (3 yrs)</label><input type="number" name="accidents" min="0" data-scoring value="0"></div>
+          <div class="field"><label class="field-label required" data-i18n="f_dui">DUI / DWI (lifetime)</label>
+            <div class="radio-group yn-flip">
+              <label><input type="radio" name="dui" value="no" data-scoring checked><span data-i18n="opt_none">NONE</span></label>
+              <label><input type="radio" name="dui" value="old" data-scoring><span data-i18n="opt_5y">5+ YRS AGO</span></label>
+              <label><input type="radio" name="dui" value="yes" data-scoring><span data-i18n="opt_recent">RECENT</span></label>
+            </div>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_drug_fail">Failed Drug Test</label>
+            <div class="radio-group yn-flip">
+              <label><input type="radio" name="drug_fail" value="no" data-scoring checked><span data-i18n="opt_no">NO</span></label>
+              <label><input type="radio" name="drug_fail" value="yes" data-scoring><span data-i18n="opt_yes">YES</span></label>
+            </div>
+          </div>
+          <div class="field span-2"><label class="field-label" data-i18n="f_sap">SAP Program Status</label>
+            <select name="sap" data-scoring>
+              <option value="none" data-i18n-opt="sap_none">Not required / Never</option>
+              <option value="current" data-i18n-opt="sap_cur">Currently enrolled</option>
+              <option value="completed" data-i18n-opt="sap_comp">Completed (with return-to-duty)</option>
+            </select>
+          </div>
+          <div class="field span-full"><label class="field-label" data-i18n="f_violation_details">Violation / Accident Details</label><textarea name="vio_details" rows="2"></textarea></div>
+        </div>
+
+        <div style="margin-top:20px">
+          <label class="field-label" style="margin-bottom:10px;display:block" data-i18n="f_consents">Driver Authorizations (verbal confirmation required)</label>
+          <div class="consent-row"><input type="checkbox" id="c1"><label for="c1"><span class="consent-code">MVR</span> — <span data-i18n="cons_mvr">Authorizes pull of Motor Vehicle Record</span></label></div>
+          <div class="consent-row"><input type="checkbox" id="c2"><label for="c2"><span class="consent-code">PSP</span> — <span data-i18n="cons_psp">Authorizes Pre-employment Screening Program report</span></label></div>
+          <div class="consent-row"><input type="checkbox" id="c3"><label for="c3"><span class="consent-code">DAC</span> — <span data-i18n="cons_dac">Authorizes DAC employment history check</span></label></div>
+          <div class="consent-row"><input type="checkbox" id="c4"><label for="c4"><span class="consent-code">DRUG</span> — <span data-i18n="cons_drug">Agrees to DOT pre-employment drug screen</span></label></div>
+          <div class="consent-row"><input type="checkbox" id="c5"><label for="c5"><span class="consent-code">CLR</span> — <span data-i18n="cons_clr">Authorizes FMCSA Clearinghouse query</span></label></div>
+        </div>
+
+        <div class="alert" id="redFlag">
+          <span class="alert-icon">⚠</span>
+          <span><strong data-i18n="rf_title">RED FLAG:</strong> <span id="redFlagText" data-i18n="rf_text">High-risk indicators detected. Review carefully before proceeding to interview.</span></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ S6: JOB MATCH ============ -->
+    <section class="section" id="s6">
+      <div class="section-header">
+        <div class="section-num">06</div>
+        <div>
+          <div class="section-title" data-i18n="s6_title">JOB MATCH</div>
+          <div class="section-sub" data-i18n="s6_sub">What driver wants</div>
+        </div>
+      </div>
+      <div class="section-body">
+        <div class="grid grid-3">
+          <div class="field"><label class="field-label" data-i18n="f_position">Position Type</label>
+            <select name="position">
+              <option value="" >—</option>
+              <option data-i18n-opt="pos_co">Company Driver</option>
+              <option data-i18n-opt="pos_oo">Owner Operator</option>
+              <option data-i18n-opt="pos_lease">Lease Purchase</option>
+            </select>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_tax">Tax Form</label>
+            <div class="radio-group">
+              <label><input type="radio" name="tax" value="w2"><span>W2</span></label>
+              <label><input type="radio" name="tax" value="1099"><span>1099</span></label>
+              <label><input type="radio" name="tax" value="either"><span data-i18n="opt_either">EITHER</span></label>
+            </div>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_route">Route Type</label>
+            <select name="route">
+              <option value="">—</option>
+              <option data-i18n-opt="rt_otr">OTR (3+ weeks out)</option>
+              <option data-i18n-opt="rt_reg">Regional</option>
+              <option data-i18n-opt="rt_local">Local</option>
+              <option data-i18n-opt="rt_dedi">Dedicated</option>
+            </select>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_home">Home Time</label>
+            <select name="home">
+              <option value="">—</option>
+              <option data-i18n-opt="ht_daily">Daily</option>
+              <option data-i18n-opt="ht_weekly">Weekly</option>
+              <option data-i18n-opt="ht_biweekly">Bi-weekly</option>
+              <option data-i18n-opt="ht_3plus">3+ weeks</option>
+            </select>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_gross">Expected Weekly Gross ($)</label><input type="number" name="gross" placeholder="1800"></div>
+          <div class="field">
+            <label class="field-label" data-i18n="f_min_pay">Minimum Pay</label>
+            <div style="display:grid;grid-template-columns:1fr 120px;gap:6px">
+              <input type="number" name="min_pay" step="0.01" placeholder="0.65" id="minPayInput">
+              <select name="pay_unit" id="payUnit" onchange="updatePayPlaceholder()">
+                <option value="cpm" data-i18n-opt="pu_cpm">¢ / mile</option>
+                <option value="percent" data-i18n-opt="pu_pct">% of gross</option>
+              </select>
+            </div>
+            <span class="field-hint" data-i18n="hint_pay">CPM for company drivers · % gross for Owner Operators</span>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_pref_trailer">Preferred Trailer</label>
+            <select name="pref_trailer">
+              <option value="">—</option>
+              <option>Dry Van</option><option>Reefer</option><option>Flatbed</option>
+              <option>Step Deck</option><option>Heavy Haul</option><option>Car Hauler</option>
+              <option>Tanker</option><option>Power Only</option>
+            </select>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_cab">Cab Preference</label>
+            <div class="radio-group">
+              <label><input type="radio" name="cab" value="sleeper"><span data-i18n="cab_sleeper">SLEEPER</span></label>
+              <label><input type="radio" name="cab" value="day"><span data-i18n="cab_day">DAY CAB</span></label>
+              <label><input type="radio" name="cab" value="any"><span data-i18n="cab_any">ANY</span></label>
+            </div>
+          </div>
+          <div class="field"><label class="field-label" data-i18n="f_pet">Pet Policy</label>
+            <select name="pet">
+              <option value="no" data-i18n-opt="opt_no_need">Not needed</option>
+              <option value="dog" data-i18n-opt="opt_dog">Dog</option>
+              <option value="cat" data-i18n-opt="opt_cat">Cat</option>
+              <option value="other" data-i18n-opt="opt_other">Other</option>
+            </select>
+          </div>
+          <div class="field span-2"><label class="field-label" data-i18n="f_avoid">States / Regions to Avoid</label><input type="text" name="avoid" data-i18n-ph="ph_avoid" placeholder="NYC, CA, Northeast corridor..."></div>
+          <div class="field"><label class="field-label" data-i18n="f_rider">Rider Policy</label>
+            <div class="radio-group">
+              <label><input type="radio" name="rider" value="yes"><span data-i18n="opt_yes">YES</span></label>
+              <label><input type="radio" name="rider" value="no"><span data-i18n="opt_no">NO</span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ S7: PRIORITIES ============ -->
+    <section class="section" id="s7">
+      <div class="section-header">
+        <div class="section-num">07</div>
+        <div>
+          <div class="section-title" data-i18n="s7_title">DRIVER PRIORITIES</div>
+          <div class="section-sub" data-i18n="s7_sub">Rate importance 1 (low) → 5 (critical)</div>
+        </div>
+      </div>
+      <div class="section-body">
+        <div id="priorities"></div>
+      </div>
+    </section>
+
+    <!-- ============ S8: RECRUITER NOTES ============ -->
+    <section class="section" id="s8">
+      <div class="section-header">
+        <div class="section-num">08</div>
+        <div>
+          <div class="section-title" data-i18n="s8_title">RECRUITER NOTES</div>
+          <div class="section-sub" data-i18n="s8_sub">Internal · Follow-up · Decision</div>
+        </div>
+      </div>
+      <div class="section-body">
+        <div class="grid grid-3" style="margin-bottom:20px">
+          <div class="field"><label class="field-label" data-i18n="f_recruiter">Recruiter Name</label><input type="text" name="recruiter"></div>
+          <div class="field"><label class="field-label" data-i18n="f_followup">Next Follow-up</label><input type="datetime-local" name="followup"></div>
+          <div class="field"><label class="field-label" data-i18n="f_priority">Internal Priority</label>
+            <div class="radio-group">
+              <label><input type="radio" name="prio" value="hot"><span data-i18n="prio_hot">HOT</span></label>
+              <label><input type="radio" name="prio" value="warm"><span data-i18n="prio_warm">WARM</span></label>
+              <label><input type="radio" name="prio" value="long"><span data-i18n="prio_long">LONG TERM</span></label>
+            </div>
+          </div>
+        </div>
+        <div class="field"><label class="field-label" data-i18n="f_notes">Internal Notes / Objections / Pitch Used</label><textarea name="notes" rows="4" data-i18n-ph="ph_notes" placeholder="Driver's tone, objections raised, what closed/lost the deal..."></textarea></div>
+
+        <!-- Score Breakdown -->
+        <div class="breakdown">
+          <div class="breakdown-title">
+            <span data-i18n="bd_title">SCORE BREAKDOWN — WHY THIS SCORE?</span>
+            <span id="breakdownTotal" style="color:var(--cool);font-weight:700"></span>
+          </div>
+          <div class="breakdown-list" id="breakdownList">
+            <div class="breakdown-empty" data-i18n="bd_empty">Fill the Quick Qualifier and Safety sections to see scoring breakdown.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ ACTION BAR ============ -->
+<div class="actionbar">
+  <div class="actionbar-info">
+    <span data-i18n="ab_complete">COMPLETION</span>: <strong id="completion">0%</strong> · 
+    <span data-i18n="ab_score">SCORE</span>: <strong id="abScore">50 · COLD</strong>
+  </div>
+  <div class="actionbar-actions">
+    <button class="btn" onclick="window.print()" data-i18n="btn_print">⎙ PRINT</button>
+    <button class="btn primary" onclick="submitForm()" data-i18n="btn_submit">→ SAVE & SUBMIT</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ TRANSLATIONS ============ */
+const I18N = {
+  en: {
+    brand_name:'CARGO RECRUITING', brand_sub:'CDL DRIVER INTAKE · v2.0',
+    m_app_id:'APP ID', m_date:'DATE', m_status:'STATUS',
+    score_label:'LIVE LEAD SCORE',
+    btn_copy:'⎘ COPY TEXT', btn_export:'↓ EXPORT', btn_reset:'⟲ RESET', btn_print:'⎙ PRINT', btn_submit:'→ SAVE & SUBMIT',
+    nav_title:'SECTIONS',
+    nav_s1:'Quick Qualifier', nav_s2:'Personal Profile', nav_s3:'Experience',
+    nav_s4:'Employment History', nav_s5:'Safety Profile', nav_s6:'Job Match',
+    nav_s7:'Driver Priorities', nav_s8:'Recruiter Notes',
+    s1_title:'QUICK QUALIFIER', s1_sub:'30-second knockout screen',
+    s2_title:'PERSONAL PROFILE', s2_sub:'Identity · CDL · Credentials',
+    s3_title:'EXPERIENCE', s3_sub:'Trailer types · Years per type',
+    s4_title:'EMPLOYMENT HISTORY', s4_sub:'Last 3 employers · Gaps',
+    s5_title:'SAFETY PROFILE', s5_sub:'3-year DOT-relevant history',
+    s6_title:'JOB MATCH', s6_sub:'What driver wants',
+    s7_title:'DRIVER PRIORITIES', s7_sub:'Rate importance 1 (low) → 5 (critical)',
+    s8_title:'RECRUITER NOTES', s8_sub:'Internal · Follow-up · Decision',
+    f_cdl_valid:'Valid CDL Class A?', f_age:'Age 23+?', f_work_auth:'Work Authorization',
+    f_cdl_exp:'CDL Experience', f_availability:'Availability', f_english:'English Level',
+    hint_age:'Insurance min. age requirement', hint_english:'DOT requires English proficiency',
+    f_fullname:'Full Legal Name', f_dob:'Date of Birth', f_phone:'Phone', f_email:'Email',
+    f_besttime:'Best Time to Call', f_city:'City', f_state:'State', f_zip:'ZIP',
+    f_cdl_class:'CDL Class', f_cdl_state:'CDL State', f_cdl_exp_date:'CDL Expiration',
+    f_med_card:'Medical Card Expiration', f_twic:'TWIC Card', f_passport:'Passport',
+    f_endorsements:'Endorsements (check all that apply)',
+    end_hazmat:'HAZMAT', end_tanker:'Tanker', end_doubles:'Doubles/Triples',
+    end_x:'HAZMAT+Tank', end_passenger:'Passenger', end_school:'School Bus',
+    f_otr_years:'OTR Years', f_trans:'Transmission', trans_auto:'AUTO', trans_man:'MANUAL', trans_both:'BOTH',
+    f_canada:'Canada Crossing', f_mexico:'Mexico Crossing', f_trailer_matrix:'Trailer Experience Matrix',
+    cur_emp:'CURRENT EMPLOYER', prev_emp1:'PREVIOUS EMPLOYER #1', prev_emp2:'PREVIOUS EMPLOYER #2',
+    f_emp_name:'Company', f_emp_from:'From', f_emp_to:'To', f_emp_truck:'Truck/Trailer',
+    f_emp_reason:'Reason for Leaving / Looking', f_gaps:'Employment Gaps (30+ days) — explain',
+    ph_gaps:'e.g., 6 months — family medical leave',
+    f_violations:'Moving Violations (3 yrs)', f_accidents:'Preventable Accidents (3 yrs)',
+    f_dui:'DUI / DWI (lifetime)', f_drug_fail:'Failed Drug Test', f_sap:'SAP Program Status',
+    f_violation_details:'Violation / Accident Details', f_consents:'Driver Authorizations (verbal confirmation required)',
+    cons_mvr:'Authorizes pull of Motor Vehicle Record',
+    cons_psp:'Authorizes Pre-employment Screening Program report',
+    cons_dac:'Authorizes DAC employment history check',
+    cons_drug:'Agrees to DOT pre-employment drug screen',
+    cons_clr:'Authorizes FMCSA Clearinghouse query',
+    rf_title:'RED FLAG:', rf_text:'High-risk indicators detected. Review carefully before proceeding to interview.',
+    f_position:'Position Type', f_tax:'Tax Form', f_route:'Route Type', f_home:'Home Time',
+    f_gross:'Expected Weekly Gross ($)', f_cpm:'Minimum CPM (¢)', f_min_pay:'Minimum Pay', pu_cpm:'¢ / mile', pu_pct:'% of gross', hint_pay:'CPM for company drivers · % gross for Owner Operators', f_pref_trailer:'Preferred Trailer',
+    f_cab:'Cab Preference', cab_sleeper:'SLEEPER', cab_day:'DAY CAB', cab_any:'ANY',
+    f_pet:'Pet Policy', f_avoid:'States / Regions to Avoid', f_rider:'Rider Policy',
+    ph_avoid:'NYC, CA, Northeast corridor...',
+    f_recruiter:'Recruiter Name', f_followup:'Next Follow-up', f_priority:'Internal Priority',
+    prio_hot:'HOT', prio_warm:'WARM', prio_long:'LONG TERM',
+    f_notes:'Internal Notes / Objections / Pitch Used',
+    ph_notes:"Driver's tone, objections raised, what closed/lost the deal...",
+    bd_title:'SCORE BREAKDOWN — WHY THIS SCORE?',
+    bd_empty:'Fill the Quick Qualifier and Safety sections to see scoring breakdown.',
+    ab_complete:'COMPLETION', ab_score:'SCORE',
+    opt_yes:'YES', opt_no:'NO', opt_none:'NONE', opt_5y:'5+ YRS AGO', opt_recent:'RECENT',
+    opt_either:'EITHER', opt_no_have:'No', opt_yes_valid:'Yes — Valid', opt_yes_exp:'Yes — Expired',
+    opt_no_need:'Not needed', opt_dog:'Dog', opt_cat:'Cat', opt_other:'Other',
+    auth_citizen:'US Citizen', auth_green:'Green Card / Permanent Resident',
+    auth_ead:'EAD / Work Permit', auth_none:'No Authorization',
+    exp_0:'Less than 1 year', exp_1:'1–2 years', exp_3:'2–5 years', exp_5:'5–10 years', exp_10:'10+ years',
+    av_imm:'Immediately', av_2w:'Within 2 weeks', av_1m:'Within 1 month', av_later:'Later',
+    eng_fluent:'Fluent', eng_conv:'Conversational', eng_basic:'Basic', eng_none:'None',
+    bt_morning:'Morning (8–11)', bt_midday:'Midday (11–14)', bt_aft:'Afternoon (14–17)',
+    bt_eve:'Evening (17–20)', bt_any:'Anytime',
+    sap_none:'Not required / Never', sap_cur:'Currently enrolled', sap_comp:'Completed (with return-to-duty)',
+    pos_co:'Company Driver', pos_oo:'Owner Operator', pos_lease:'Lease Purchase',
+    rt_otr:'OTR (3+ weeks out)', rt_reg:'Regional', rt_local:'Local', rt_dedi:'Dedicated',
+    ht_daily:'Daily', ht_weekly:'Weekly', ht_biweekly:'Bi-weekly', ht_3plus:'3+ weeks',
+    /* trailers */
+    tr_dryvan:'Dry Van', tr_reefer:'Reefer', tr_flatbed:'Flatbed', tr_stepdeck:'Step Deck',
+    tr_heavy:'Heavy Haul / Lowboy', tr_car:'Car Hauler', tr_tanker:'Tanker',
+    tr_conestoga:'Conestoga', tr_poweronly:'Power Only',
+    /* priorities */
+    p_pay:'Pay', p_home:'Home Time', p_miles:'Miles', p_dispatch:'Dispatch Quality',
+    p_equipment:'Equipment Quality', p_benefits:'Benefits', p_bonus:'Bonuses', p_solo:'Solo Truck',
+    yr_none:'None', yr_1:'<1 yr', yr_2:'1–2 yr', yr_3:'2–5 yr', yr_5:'5+ yr',
+    /* score classes */
+    cls_hot:'HOT', cls_warm:'WARM', cls_cold:'COLD',
+  },
+  ua:{
+    brand_name:'CARGO РЕКРУТИНГ', brand_sub:'АНКЕТА CDL ВОДІЯ · v2.0',
+    m_app_id:'ID АНКЕТИ', m_date:'ДАТА', m_status:'СТАТУС',
+    score_label:'ЖИВИЙ ЛІД-СКОР',
+    btn_copy:'⎘ КОПІЮВАТИ', btn_export:'↓ ЕКСПОРТ', btn_reset:'⟲ СКИНУТИ', btn_print:'⎙ ДРУК', btn_submit:'→ ЗБЕРЕГТИ',
+    nav_title:'РОЗДІЛИ',
+    nav_s1:'Швидка кваліфікація', nav_s2:'Особистий профіль', nav_s3:'Досвід',
+    nav_s4:'Історія роботи', nav_s5:'Безпека', nav_s6:'Підбір роботи',
+    nav_s7:'Пріоритети водія', nav_s8:'Нотатки рекрутера',
+    s1_title:'ШВИДКА КВАЛІФІКАЦІЯ', s1_sub:'30-секундний відсів',
+    s2_title:'ОСОБИСТИЙ ПРОФІЛЬ', s2_sub:'Особа · CDL · Документи',
+    s3_title:'ДОСВІД', s3_sub:'Типи трейлерів · Роки на кожному',
+    s4_title:'ІСТОРІЯ РОБОТИ', s4_sub:'Останні 3 працедавці · Перерви',
+    s5_title:'БЕЗПЕКА', s5_sub:'Історія DOT за 3 роки',
+    s6_title:'ПІДБІР РОБОТИ', s6_sub:'Що шукає водій',
+    s7_title:'ПРІОРИТЕТИ ВОДІЯ', s7_sub:'Оцініть важливість 1 (низько) → 5 (критично)',
+    s8_title:'НОТАТКИ РЕКРУТЕРА', s8_sub:'Внутрішнє · Фолоу-ап · Рішення',
+    f_cdl_valid:'Дійсне CDL Class A?', f_age:'Вік 23+?', f_work_auth:'Робочий статус',
+    f_cdl_exp:'Досвід з CDL', f_availability:'Доступність', f_english:'Рівень англійської',
+    hint_age:'Мінімальний вік для страховки', hint_english:'DOT вимагає знання англійської',
+    f_fullname:'Повне ім\'я (як в правах)', f_dob:'Дата народження', f_phone:'Телефон', f_email:'Email',
+    f_besttime:'Найкращий час дзвонити', f_city:'Місто', f_state:'Штат', f_zip:'ZIP',
+    f_cdl_class:'Клас CDL', f_cdl_state:'Штат CDL', f_cdl_exp_date:'CDL дійсне до',
+    f_med_card:'Медкарта дійсна до', f_twic:'TWIC карта', f_passport:'Паспорт',
+    f_endorsements:'Ендорсменти (відмітьте все що є)',
+    end_hazmat:'HAZMAT', end_tanker:'Цистерна', end_doubles:'Двійки/Трійки',
+    end_x:'HAZMAT+Цист.', end_passenger:'Пасажири', end_school:'Шкільний автобус',
+    f_otr_years:'Років OTR', f_trans:'Коробка', trans_auto:'АВТО', trans_man:'МЕХАНІКА', trans_both:'ОБИДВІ',
+    f_canada:'Перетин Канади', f_mexico:'Перетин Мексики', f_trailer_matrix:'Матриця досвіду по трейлерах',
+    cur_emp:'ПОТОЧНИЙ РОБОТОДАВЕЦЬ', prev_emp1:'ПОПЕРЕДНІЙ #1', prev_emp2:'ПОПЕРЕДНІЙ #2',
+    f_emp_name:'Компанія', f_emp_from:'З', f_emp_to:'По', f_emp_truck:'Тягач/Трейлер',
+    f_emp_reason:'Причина пошуку нової роботи', f_gaps:'Перерви в роботі (30+ днів) — пояснення',
+    ph_gaps:'напр., 6 місяців — медична відпустка',
+    f_violations:'Порушення ПДР (3 роки)', f_accidents:'Винні аварії (3 роки)',
+    f_dui:'DUI / DWI (за все життя)', f_drug_fail:'Провалив наркотест?', f_sap:'Статус SAP програми',
+    f_violation_details:'Деталі порушень / аварій', f_consents:'Дозволи від водія (потрібне усне підтвердження)',
+    cons_mvr:'Згода на витяг Motor Vehicle Record',
+    cons_psp:'Згода на PSP звіт',
+    cons_dac:'Згода на DAC перевірку історії роботи',
+    cons_drug:'Згода на DOT pre-employment наркотест',
+    cons_clr:'Згода на FMCSA Clearinghouse запит',
+    rf_title:'ЧЕРВОНИЙ ПРАПОР:', rf_text:'Виявлено індикатори високого ризику. Перевірте уважно перед інтерв\'ю.',
+    f_position:'Тип позиції', f_tax:'Форма оподаткування', f_route:'Тип маршруту', f_home:'Час вдома',
+    f_gross:'Бажаний gross на тиждень ($)', f_cpm:'Мінімум CPM (¢/милю)', f_min_pay:'Мінімальна оплата', pu_cpm:'¢ / милю', pu_pct:'% від гросу', hint_pay:'CPM — для company drivers · % від гросу — для Owner Operators', f_pref_trailer:'Бажаний трейлер',
+    f_cab:'Тип кабіни', cab_sleeper:'СПАЛЬНИК', cab_day:'ДЕННА', cab_any:'БУДЬ-ЯКА',
+    f_pet:'Тварини в кабіні', f_avoid:'Штати/регіони яких уникати', f_rider:'Райдер (пасажир)',
+    ph_avoid:'Нью-Йорк, Каліфорнія, Північний Схід...',
+    f_recruiter:'Ім\'я рекрутера', f_followup:'Наступний контакт', f_priority:'Внутрішній пріоритет',
+    prio_hot:'ГАРЯЧИЙ', prio_warm:'ТЕПЛИЙ', prio_long:'ДОВГИЙ',
+    f_notes:'Внутрішні нотатки / Заперечення / Що спрацювало',
+    ph_notes:'Тон водія, його заперечення, що закрило/зірвало угоду...',
+    bd_title:'РОЗКЛАДКА СКОРИНГУ — ЧОМУ ТАКИЙ БАЛ?',
+    bd_empty:'Заповніть Швидку кваліфікацію та Безпеку щоб побачити деталі скорингу.',
+    ab_complete:'ЗАПОВНЕНО', ab_score:'СКОР',
+    opt_yes:'ТАК', opt_no:'НІ', opt_none:'НЕМАЄ', opt_5y:'5+ Р. ТОМУ', opt_recent:'НЕЩОДАВНО',
+    opt_either:'БУДЬ-ЯКА', opt_no_have:'Немає', opt_yes_valid:'Так — Дійсний', opt_yes_exp:'Так — Прострочений',
+    opt_no_need:'Не потрібно', opt_dog:'Собака', opt_cat:'Кіт', opt_other:'Інше',
+    auth_citizen:'Громадянин США', auth_green:'Green Card / PR',
+    auth_ead:'EAD / Робочий дозвіл', auth_none:'Немає дозволу',
+    exp_0:'Менше року', exp_1:'1–2 роки', exp_3:'2–5 років', exp_5:'5–10 років', exp_10:'10+ років',
+    av_imm:'Зараз готовий', av_2w:'Протягом 2 тижнів', av_1m:'Протягом місяця', av_later:'Пізніше',
+    eng_fluent:'Вільно', eng_conv:'Розмовний', eng_basic:'Базовий', eng_none:'Немає',
+    bt_morning:'Ранок (8–11)', bt_midday:'День (11–14)', bt_aft:'По обіді (14–17)',
+    bt_eve:'Вечір (17–20)', bt_any:'Будь-коли',
+    sap_none:'Не потрібно / Ніколи', sap_cur:'Зараз у програмі', sap_comp:'Завершив (з return-to-duty)',
+    pos_co:'Company Driver', pos_oo:'Owner Operator', pos_lease:'Lease Purchase',
+    rt_otr:'OTR (3+ тижні в дорозі)', rt_reg:'Регіональні', rt_local:'Місцеві', rt_dedi:'Dedicated',
+    ht_daily:'Щодня вдома', ht_weekly:'Раз на тиждень', ht_biweekly:'Раз на 2 тижні', ht_3plus:'3+ тижні',
+    tr_dryvan:'Сухий ван', tr_reefer:'Рефрижератор', tr_flatbed:'Платформа', tr_stepdeck:'Step Deck',
+    tr_heavy:'Heavy Haul / Lowboy', tr_car:'Автовоз', tr_tanker:'Цистерна',
+    tr_conestoga:'Conestoga', tr_poweronly:'Power Only',
+    p_pay:'Оплата', p_home:'Час вдома', p_miles:'Милі', p_dispatch:'Якість диспетчера',
+    p_equipment:'Стан техніки', p_benefits:'Бенефіти', p_bonus:'Бонуси', p_solo:'Свій тягач',
+    yr_none:'Немає', yr_1:'<1 року', yr_2:'1–2 р', yr_3:'2–5 р', yr_5:'5+ р',
+    cls_hot:'ГАРЯЧИЙ', cls_warm:'ТЕПЛИЙ', cls_cold:'ХОЛОДНИЙ',
+  }
+};
+
+let currentLang = 'en';
+
+function setLang(lang){
+  currentLang = lang;
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const key = el.dataset.i18n;
+    if(I18N[lang][key]) el.textContent = I18N[lang][key];
+  });
+  document.querySelectorAll('[data-i18n-opt]').forEach(el=>{
+    const key = el.dataset.i18nOpt;
+    if(I18N[lang][key]) el.textContent = I18N[lang][key];
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el=>{
+    const key = el.dataset.i18nPh;
+    if(I18N[lang][key]) el.placeholder = I18N[lang][key];
+  });
+  document.documentElement.lang = lang;
+  document.querySelectorAll('.lang-toggle button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.lang === lang);
+  });
+  buildTrailers();
+  buildPriorities();
+  updatePayPlaceholder();
+  calc();
+}
+
+document.querySelectorAll('.lang-toggle button').forEach(b=>{
+  b.addEventListener('click', ()=> setLang(b.dataset.lang));
+});
+
+/* ============ INIT META ============ */
+function initMeta(){
+  document.getElementById('appId').textContent = 'DB8-' + Date.now().toString(36).toUpperCase().slice(-6);
+  const d = new Date();
+  document.getElementById('todayDate').textContent =
+    d.toISOString().slice(0,10);
+}
+
+/* ============ TRAILER MATRIX ============ */
+const TRAILERS = ['dryvan','reefer','flatbed','stepdeck','heavy','car','tanker','conestoga','poweronly'];
+function buildTrailers(){
+  const wrap = document.getElementById('trailerMatrix');
+  const T = I18N[currentLang];
+  wrap.innerHTML = TRAILERS.map(t => `
+    <div class="trailer-row">
+      <div class="trailer-name">${T['tr_'+t]}</div>
+      <select name="t_${t}" data-scoring>
+        <option value="0">${T.yr_none}</option>
+        <option value="1">${T.yr_1}</option>
+        <option value="2">${T.yr_2}</option>
+        <option value="3">${T.yr_3}</option>
+        <option value="5">${T.yr_5}</option>
+      </select>
+      <select name="tprio_${t}">
+        <option value="">—</option>
+        <option value="primary">${currentLang==='en'?'★ Primary':'★ Основний'}</option>
+        <option value="secondary">${currentLang==='en'?'Secondary':'Додатковий'}</option>
+        <option value="willing">${currentLang==='en'?'Willing':'Готовий пробувати'}</option>
+      </select>
+    </div>
+  `).join('');
+  attachListeners();
+}
+
+/* ============ PRIORITIES ============ */
+const PRIORITIES = ['pay','home','miles','dispatch','equipment','benefits','bonus','solo'];
+function buildPriorities(){
+  const wrap = document.getElementById('priorities');
+  const T = I18N[currentLang];
+  wrap.innerHTML = PRIORITIES.map(p => `
+    <div class="priority-row">
+      <div class="priority-label">${T['p_'+p]}</div>
+      <input type="range" class="priority-slider" name="pri_${p}" min="1" max="5" value="3" oninput="document.getElementById('pv_${p}').textContent=this.value">
+      <div class="priority-val" id="pv_${p}">3</div>
+    </div>
+  `).join('');
+}
+
+/* ============ SCORING ============ */
+function calc(){
+  const T = I18N[currentLang];
+  const breakdown = [];
+  let score = 50; // baseline
+
+  const v = name => {
+    const els = document.getElementsByName(name);
+    if(!els.length) return '';
+    if(els[0].type === 'radio'){
+      for(const e of els) if(e.checked) return e.value;
+      return '';
+    }
+    if(els[0].type === 'checkbox') return els[0].checked;
+    return els[0].value;
+  };
+
+  // CDL valid
+  if(v('cdl_valid')==='yes'){ score+=10; breakdown.push({t:T.f_cdl_valid+' ✓', p:10, k:'positive'}); }
+  else if(v('cdl_valid')==='no'){ score-=40; breakdown.push({t:T.f_cdl_valid+' ✗', p:-40, k:'negative'}); }
+
+  // Age
+  if(v('age_23')==='yes'){ score+=5; breakdown.push({t:T.f_age+' ✓', p:5, k:'positive'}); }
+  else if(v('age_23')==='no'){ score-=20; breakdown.push({t:'Under 23 — insurance issue', p:-20, k:'negative'}); }
+
+  // Work auth
+  const auth = v('work_auth');
+  if(auth==='citizen'){ score+=5; breakdown.push({t:T.auth_citizen, p:5, k:'positive'}); }
+  else if(auth==='green_card'){ score+=3; breakdown.push({t:T.auth_green, p:3, k:'positive'}); }
+  else if(auth==='none'){ score-=50; breakdown.push({t:T.auth_none, p:-50, k:'negative'}); }
+
+  // CDL years
+  const yrs = parseInt(v('cdl_years')||0);
+  if(yrs>=10){ score+=30; breakdown.push({t:'10+ '+(currentLang==='en'?'years CDL':'років CDL'), p:30, k:'positive'}); }
+  else if(yrs>=5){ score+=22; breakdown.push({t:'5–10 '+(currentLang==='en'?'years CDL':'років CDL'), p:22, k:'positive'}); }
+  else if(yrs>=3){ score+=15; breakdown.push({t:'2–5 '+(currentLang==='en'?'years CDL':'років CDL'), p:15, k:'positive'}); }
+  else if(yrs>=1){ score+=5; breakdown.push({t:'1–2 '+(currentLang==='en'?'years CDL':'років CDL'), p:5, k:'positive'}); }
+  else if(v('cdl_years')==='0'){ score-=15; breakdown.push({t:currentLang==='en'?'Less than 1 year experience':'Менше року досвіду', p:-15, k:'negative'}); }
+
+  // Availability
+  if(v('availability')==='immediate'){ score+=10; breakdown.push({t:T.av_imm, p:10, k:'positive'}); }
+  else if(v('availability')==='2week'){ score+=5; breakdown.push({t:T.av_2w, p:5, k:'positive'}); }
+  else if(v('availability')==='later'){ score-=10; breakdown.push({t:T.av_later, p:-10, k:'negative'}); }
+
+  // English
+  const eng = v('english');
+  if(eng==='fluent'){ score+=5; breakdown.push({t:T.eng_fluent+' English', p:5, k:'positive'}); }
+  else if(eng==='basic'){ score-=10; breakdown.push({t:T.eng_basic+' English', p:-10, k:'negative'}); }
+  else if(eng==='none'){ score-=30; breakdown.push({t:T.eng_none+' English — DOT violation risk', p:-30, k:'negative'}); }
+
+  // Endorsements
+  if(v('end_hazmat')){ score+=10; breakdown.push({t:'HAZMAT', p:10, k:'positive'}); }
+  if(v('end_tanker')){ score+=5; breakdown.push({t:'Tanker', p:5, k:'positive'}); }
+  if(v('end_doubles')){ score+=3; breakdown.push({t:'Doubles/Triples', p:3, k:'positive'}); }
+  if(v('end_x')){ score+=8; breakdown.push({t:'HAZMAT+Tank (X)', p:8, k:'positive'}); }
+
+  // TWIC
+  if(v('twic')==='yes'){ score+=5; breakdown.push({t:'TWIC ✓', p:5, k:'positive'}); }
+
+  // Trailer experience match
+  let trailerYrs = 0;
+  TRAILERS.forEach(t => { trailerYrs += parseInt(v('t_'+t)||0); });
+  if(trailerYrs>=10){ score+=5; breakdown.push({t:currentLang==='en'?'Multi-trailer experience':'Досвід на різних трейлерах', p:5, k:'positive'}); }
+
+  // Violations
+  const vio = parseInt(v('violations')||0);
+  if(vio===0){ score+=15; breakdown.push({t:currentLang==='en'?'Clean MVR':'Чистий MVR', p:15, k:'positive'}); }
+  else if(vio===1){ score-=5; breakdown.push({t:'1 '+(currentLang==='en'?'violation':'порушення'), p:-5, k:'negative'}); }
+  else if(vio===2){ score-=15; breakdown.push({t:'2 '+(currentLang==='en'?'violations':'порушення'), p:-15, k:'negative'}); }
+  else if(vio>=3){ score-=30; breakdown.push({t:vio+' '+(currentLang==='en'?'violations':'порушень'), p:-30, k:'negative'}); }
+
+  // Accidents
+  const acc = parseInt(v('accidents')||0);
+  if(acc===0){ score+=15; breakdown.push({t:currentLang==='en'?'No preventable accidents':'Без винних аварій', p:15, k:'positive'}); }
+  else if(acc===1){ score-=15; breakdown.push({t:'1 '+(currentLang==='en'?'preventable accident':'винна аварія'), p:-15, k:'negative'}); }
+  else if(acc>=2){ score-=35; breakdown.push({t:acc+' '+(currentLang==='en'?'accidents':'аварій'), p:-35, k:'negative'}); }
+
+  // DUI
+  if(v('dui')==='yes'){ score-=35; breakdown.push({t:currentLang==='en'?'Recent DUI/DWI':'Нещодавнє DUI/DWI', p:-35, k:'negative'}); }
+  else if(v('dui')==='old'){ score-=10; breakdown.push({t:currentLang==='en'?'DUI 5+ years ago':'DUI 5+ років тому', p:-10, k:'negative'}); }
+  else if(v('dui')==='no'){ score+=10; breakdown.push({t:currentLang==='en'?'No DUI history':'Без DUI', p:10, k:'positive'}); }
+
+  // Drug fail
+  if(v('drug_fail')==='yes'){ score-=25; breakdown.push({t:currentLang==='en'?'Failed drug test':'Провалив наркотест', p:-25, k:'negative'}); }
+
+  // SAP
+  if(v('sap')==='current'){ score-=20; breakdown.push({t:currentLang==='en'?'In SAP program':'У SAP програмі', p:-20, k:'negative'}); }
+  else if(v('sap')==='completed'){ score-=5; breakdown.push({t:currentLang==='en'?'Completed SAP':'Завершив SAP', p:-5, k:'negative'}); }
+
+  score = Math.max(0, Math.min(100, score));
+
+  // Update UI
+  const status = score >= 70 ? 'hot' : score >= 45 ? 'warm' : 'cold';
+  const statusLabel = status === 'hot' ? T.cls_hot : status === 'warm' ? T.cls_warm : T.cls_cold;
+  document.getElementById('scoreNum').textContent = score;
+  document.getElementById('scoreStatus').textContent = statusLabel;
+  document.getElementById('scoreBadge').className = 'badge ' + status;
+  document.getElementById('progFill').style.width = score + '%';
+  document.getElementById('abScore').textContent = score + ' · ' + statusLabel;
+
+  // Breakdown
+  const list = document.getElementById('breakdownList');
+  if(!breakdown.length){
+    list.innerHTML = `<div class="breakdown-empty">${T.bd_empty}</div>`;
+  } else {
+    list.innerHTML = breakdown.map(b => `
+      <div class="breakdown-item ${b.k}">
+        <span class="breakdown-icon">${b.k==='positive'?'+':b.k==='negative'?'−':'•'}</span>
+        <span class="breakdown-text">${b.t}</span>
+        <span class="breakdown-pts">${b.p>0?'+':''}${b.p}</span>
+      </div>
+    `).join('');
+  }
+  document.getElementById('breakdownTotal').textContent =
+    (currentLang==='en'?'TOTAL: ':'СУМА: ') + score + '/100';
+
+  // Red flag detection
+  const redFlags = breakdown.filter(b => b.p <= -20).length;
+  const rfEl = document.getElementById('redFlag');
+  if(redFlags >= 1 || v('dui')==='yes' || v('drug_fail')==='yes' || v('sap')==='current'){
+    rfEl.classList.add('show');
+  } else {
+    rfEl.classList.remove('show');
+  }
+
+  // Completion
+  const allFields = document.querySelectorAll('input[type=text],input[type=tel],input[type=email],input[type=number],input[type=date],select,textarea');
+  let filled = 0;
+  allFields.forEach(f => { if(f.value && f.value.trim()) filled++; });
+  const radios = {};
+  document.querySelectorAll('input[type=radio]').forEach(r=>{
+    radios[r.name] = radios[r.name] || false;
+    if(r.checked) radios[r.name] = true;
+  });
+  Object.values(radios).forEach(c=>{ if(c) filled++; });
+  const total = allFields.length + Object.keys(radios).length;
+  const pct = Math.round((filled/total)*100);
+  document.getElementById('completion').textContent = pct + '%';
+}
+
+function attachListeners(){
+  document.querySelectorAll('input,select,textarea').forEach(el => {
+    el.removeEventListener('input', calc);
+    el.removeEventListener('change', calc);
+    el.addEventListener('input', calc);
+    el.addEventListener('change', calc);
+  });
+}
+
+function updatePayPlaceholder(){
+  const unit = document.getElementById('payUnit').value;
+  const input = document.getElementById('minPayInput');
+  if(unit === 'percent'){
+    input.placeholder = currentLang === 'en' ? 'e.g. 25 (= 25%)' : 'напр. 25 (= 25%)';
+    input.step = '1';
+    input.max = '100';
+    input.min = '0';
+  } else {
+    input.placeholder = currentLang === 'en' ? 'e.g. 0.65 (= 65¢/mi)' : 'напр. 0.65 (= 65¢/милю)';
+    input.step = '0.01';
+    input.removeAttribute('max');
+    input.min = '0';
+  }
+}
+
+/* ============ ACTIONS ============ */
+function showToast(msg, isErr){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.toggle('error', !!isErr);
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+function collectData(){
+  const data = {};
+  document.querySelectorAll('input,select,textarea').forEach(el => {
+    if(!el.name) return;
+    if(el.type === 'radio'){
+      if(el.checked) data[el.name] = el.value;
+    } else if(el.type === 'checkbox'){
+      data[el.name] = el.checked;
+    } else {
+      if(el.value) data[el.name] = el.value;
+    }
+  });
+  data._appId = document.getElementById('appId').textContent;
+  data._date = document.getElementById('todayDate').textContent;
+  data._status = document.getElementById('status').value;
+  data._score = parseInt(document.getElementById('scoreNum').textContent);
+  data._classification = document.getElementById('scoreStatus').textContent;
+  return data;
+}
+
+function copyAsText(){
+  const d = collectData();
+  const lines = [
+    `═══════════════════════════════════════`,
+    `  DB8 CARGO · DRIVER INTAKE REPORT`,
+    `═══════════════════════════════════════`,
+    `  APP ID: ${d._appId}`,
+    `  DATE:   ${d._date}`,
+    `  STATUS: ${d._status?.toUpperCase()}`,
+    `  SCORE:  ${d._score}/100 · ${d._classification}`,
+    `─── PROFILE ──────────────────────────`,
+    `  Name:    ${d.fullname||'—'}`,
+    `  Phone:   ${d.phone||'—'}`,
+    `  Email:   ${d.email||'—'}`,
+    `  Location: ${[d.city,d.state,d.zip].filter(Boolean).join(', ')||'—'}`,
+    `  CDL:     Class ${d.cdl_class||'?'} · ${d.cdl_state||'?'} · exp ${d.cdl_exp||'?'}`,
+    `  Exp:     ${d.cdl_years||'?'} yrs CDL · OTR ${d.otr_years||'?'} yrs`,
+    `  Work:    ${d.work_auth||'—'} · English: ${d.english||'—'}`,
+    `─── SAFETY ───────────────────────────`,
+    `  Violations: ${d.violations||0} · Accidents: ${d.accidents||0}`,
+    `  DUI: ${d.dui||'—'} · Drug fail: ${d.drug_fail||'—'} · SAP: ${d.sap||'—'}`,
+    `─── JOB MATCH ────────────────────────`,
+    `  Wants:   ${d.route||'—'} · ${d.home||'—'} · ${d.position||'—'}`,
+    `  Pay:     $${d.gross||'?'}/wk · min ${d.min_pay||'?'}${d.pay_unit==='percent'?'% of gross':'¢/mile'}`,
+    `  Trailer: ${d.pref_trailer||'—'} · Cab: ${d.cab||'—'}`,
+    `  Avoid:   ${d.avoid||'—'}`,
+    `─── RECRUITER ────────────────────────`,
+    `  By:      ${d.recruiter||'—'}`,
+    `  F/up:    ${d.followup||'—'}`,
+    `  Notes:   ${d.notes||'—'}`,
+    `═══════════════════════════════════════`,
+  ].join('\n');
+  navigator.clipboard.writeText(lines).then(()=>{
+    showToast(currentLang==='en'?'✓ Copied to clipboard':'✓ Скопійовано в буфер');
+  }).catch(()=>{
+    showToast(currentLang==='en'?'✗ Copy failed':'✗ Не вдалося', true);
+  });
+}
+
+function exportJSON(){
+  const d = collectData();
+  const blob = new Blob([JSON.stringify(d, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${d._appId}_${(d.fullname||'driver').replace(/\s+/g,'_')}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast(currentLang==='en'?'✓ JSON exported':'✓ JSON експортовано');
+}
+
+function resetForm(){
+  if(!confirm(currentLang==='en'?'Reset all fields?':'Скинути всі поля?')) return;
+  document.querySelectorAll('input,select,textarea').forEach(el => {
+    if(el.type === 'radio' || el.type === 'checkbox') el.checked = false;
+    else el.value = '';
+  });
+  document.querySelectorAll('input[type=range]').forEach(s => { s.value = 3; });
+  document.querySelectorAll('[id^=pv_]').forEach(p => { p.textContent = '3'; });
+  document.querySelectorAll('input[name=violations],input[name=accidents]').forEach(el=>el.value='0');
+  document.querySelector('input[name=dui][value=no]').checked = true;
+  document.querySelector('input[name=drug_fail][value=no]').checked = true;
+  document.querySelector('select[name=sap]').value = 'none';
+  initMeta();
+  calc();
+  showToast(currentLang==='en'?'✓ Form reset':'✓ Форму скинуто');
+}
+
+function submitForm(){
+  const d = collectData();
+  if(!d.fullname || !d.phone){
+    showToast(currentLang==='en'?'✗ Name & Phone required':'✗ Ім\'я та телефон обов\'язкові', true);
+    return;
+  }
+  exportJSON();
+  showToast(currentLang==='en'?'✓ Submitted · ' + d._appId :'✓ Збережено · ' + d._appId);
+}
+
+/* ============ NAV ACTIVE ============ */
+const navLinks = document.querySelectorAll('.sidenav a');
+window.addEventListener('scroll', ()=>{
+  const sections = document.querySelectorAll('.section');
+  let current = '';
+  sections.forEach(s=>{
+    const r = s.getBoundingClientRect();
+    if(r.top < 300) current = s.id;
+  });
+  navLinks.forEach(l=>{
+    l.classList.toggle('active', l.getAttribute('href') === '#'+current);
+  });
+});
+
+/* ============ BOOT ============ */
+initMeta();
+buildTrailers();
+buildPriorities();
+setLang('en');
+attachListeners();
+calc();
+
+/* ============ TELEGRAM WEBAPP INTEGRATION ============ */
+const tg = window.Telegram?.WebApp;
+const IS_TELEGRAM = tg && tg.initData && tg.initData.length > 0;
+
+if(IS_TELEGRAM){
+  tg.ready();
+  tg.expand();
+  tg.enableClosingConfirmation();
+
+  // Hide bottom action bar — we use Telegram's MainButton instead
+  const actionbar = document.querySelector('.actionbar');
+  if(actionbar) actionbar.style.display = 'none';
+  document.body.style.paddingBottom = '20px';
+
+  // Auto-fill recruiter name from Telegram user
+  const tgUser = tg.initDataUnsafe?.user;
+  if(tgUser){
+    const recInput = document.querySelector('input[name=recruiter]');
+    if(recInput && !recInput.value){
+      recInput.value = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') || tgUser.username || '';
+      calc();
+    }
+  }
+
+  // Use Telegram MainButton for submit
+  const mainBtn = tg.MainButton;
+  function updateMainBtn(){
+    const score = parseInt(document.getElementById('scoreNum').textContent);
+    const cls = document.getElementById('scoreStatus').textContent;
+    const T = I18N[currentLang];
+    mainBtn.setText(`${T.btn_submit} · ${score} ${cls}`);
+    // Color based on score
+    let color = '#5a6478'; // cold
+    if(score >= 70) color = '#ff4d29'; // hot
+    else if(score >= 45) color = '#ffb524'; // warm
+    mainBtn.setParams({ color: color, text_color: '#ffffff' });
+    mainBtn.show();
+  }
+  updateMainBtn();
+
+  // Update MainButton on every change
+  document.addEventListener('input', updateMainBtn);
+  document.addEventListener('change', updateMainBtn);
+
+  // MainButton click → send data to bot
+  mainBtn.onClick(()=>{
+    const data = collectData();
+    if(!data.fullname || !data.phone){
+      tg.HapticFeedback.notificationOccurred('error');
+      tg.showAlert(currentLang==='en' ? 'Name & Phone are required' : "Ім'я та телефон обов'язкові");
+      return;
+    }
+    // Haptic feedback
+    tg.HapticFeedback.notificationOccurred('success');
+    // Send data to bot
+    tg.sendData(JSON.stringify(data));
+    // Bot will close the WebApp after receiving
+  });
+
+  // BackButton support
+  tg.BackButton.show();
+  tg.BackButton.onClick(()=>{
+    tg.showConfirm(
+      currentLang==='en' ? 'Close without saving? All data will be lost.' : 'Закрити без збереження? Всі дані будуть втрачені.',
+      (ok)=>{ if(ok) tg.close(); }
+    );
+  });
+
+  // Visual indicator that we're in Telegram
+  const brandSub = document.querySelector('.brand-sub');
+  if(brandSub) brandSub.textContent = '⚡ TELEGRAM MODE · LIVE';
+}
+
+/* When running standalone (not in Telegram), keep original submitForm behavior */
+</script>
+
+</body>
+</html>
